@@ -1,0 +1,156 @@
+
+<script>
+  // URL Google Apps Script của bạn
+  const GAS_URL = "https://script.google.com/macros/s/AKfycby9nfaId11fobO5-rkX_tkKrbZlwYIDbpm20zyBbX89RTO2xuQwPT8M3C2HGHhy_Kxpcg/exec";
+
+  const statusBox = document.getElementById("status");
+  const vietnameseBox = document.getElementById("vietnamese");
+  const chineseBox = document.getElementById("chinese");
+  const latencyBox = document.getElementById("latency");
+
+  const startBtn = document.getElementById("startBtn");
+  const stopBtn = document.getElementById("stopBtn");
+  const clearBtn = document.getElementById("clearBtn");
+
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  let recognition;
+  let isRecording = false;
+  let finalTranscript = "";
+  let debounceTimer = null;
+  let latestRequest = 0;
+
+  const translationCache = new Map();
+
+  function setStatus(message) {
+    statusBox.textContent = "Trạng thái: " + message;
+  }
+
+  if (!SpeechRecognition) {
+    setStatus("Trình duyệt không hỗ trợ nhận diện giọng nói. Hãy dùng Chrome.");
+    startBtn.disabled = true;
+  } else {
+    recognition = new SpeechRecognition();
+    recognition.lang = "vi-VN";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onstart = function () {
+      isRecording = true;
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      setStatus("Đang nghe...");
+    };
+
+    recognition.onresult = function (event) {
+      let interimTranscript = "";
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+
+        if (event.results[i].isFinal) {
+          finalTranscript += transcript + " ";
+        } else {
+          interimTranscript += transcript;
+        }
+      }
+
+      const fullText = (finalTranscript + interimTranscript).trim();
+      vietnameseBox.textContent = fullText || "Đang chờ giọng nói...";
+
+      if (fullText) {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(function () {
+          translateText(fullText);
+        }, 350);
+      }
+    };
+
+    recognition.onerror = function (event) {
+      setStatus("Lỗi nhận diện: " + event.error);
+    };
+
+    recognition.onend = function () {
+      isRecording = false;
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+
+      if (statusBox.textContent.includes("Đang nghe")) {
+        setStatus("Đã dừng nghe.");
+      }
+    };
+  }
+
+  async function translateText(text) {
+    const cleanText = text.trim();
+    if (!cleanText) return;
+
+    const requestId = ++latestRequest;
+
+    if (translationCache.has(cleanText)) {
+      chineseBox.textContent = translationCache.get(cleanText);
+      setStatus("Đã hiển thị bản dịch từ bộ nhớ đệm.");
+      return;
+    }
+
+    const startTime = performance.now();
+
+    try {
+      setStatus("Đang dịch...");
+
+      const url = GAS_URL + "?text=" + encodeURIComponent(cleanText);
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("HTTP " + response.status);
+
+      const data = await response.json();
+      if (requestId !== latestRequest) return;
+
+      if (data.status !== "success") {
+        throw new Error(data.message || "Không thể dịch.");
+      }
+
+      chineseBox.textContent = data.zh;
+      translationCache.set(cleanText, data.zh);
+
+      latencyBox.textContent =
+        Math.round(performance.now() - startTime) + " ms";
+
+      setStatus("Dịch thành công.");
+    } catch (error) {
+      if (requestId !== latestRequest) return;
+      console.error(error);
+      setStatus("Không thể dịch. Hãy kiểm tra URL GAS hoặc kết nối.");
+    }
+  }
+
+  startBtn.addEventListener("click", function () {
+    if (!recognition) return;
+    finalTranscript = "";
+
+    try {
+      recognition.start();
+    } catch (error) {
+      setStatus("Không thể bắt đầu. Hãy thử lại.");
+    }
+  });
+
+  stopBtn.addEventListener("click", function () {
+    if (recognition && isRecording) recognition.stop();
+  });
+
+  clearBtn.addEventListener("click", function () {
+    finalTranscript = "";
+    latestRequest++;
+    clearTimeout(debounceTimer);
+
+    vietnameseBox.textContent =
+      "Nội dung bạn nói sẽ xuất hiện ở đây...";
+    chineseBox.textContent =
+      "翻譯結果將顯示在這裡...";
+    latencyBox.textContent = "--";
+
+    setStatus(isRecording ? "Đang nghe..." : "Đã xóa màn hình.");
+  });
+</script>
