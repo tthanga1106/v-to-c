@@ -1,0 +1,326 @@
+from pathlib import Path
+
+html = r'''<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#fffdf0">
+  <title>越南語即時翻譯 · Vietnamese to 繁體中文</title>
+  <style>
+    :root {
+      --ink: #315f91;
+      --blue: #3f79b6;
+      --lemon: #f5d94e;
+      --pale: #fffdf0;
+      --stripe: #fff8cf;
+      --leaf: #71895c;
+      --muted: #718096;
+      --paper: rgba(255,255,255,.88);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 30px 16px;
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+      background:
+        repeating-linear-gradient(90deg, #fffef7 0 28px, #fff9d9 28px 56px);
+    }
+    .page {
+      position: relative;
+      width: min(900px, 100%);
+      margin: 0 auto;
+      padding: clamp(22px, 5vw, 48px);
+      overflow: hidden;
+      border: 2px solid #e8d985;
+      border-radius: 24px;
+      background: rgba(255,255,250,.94);
+      box-shadow: 0 18px 50px rgba(89,105,62,.13);
+    }
+    .page::before, .page::after {
+      content: "🍋  🌿  🍋  🌼  🍋  🌿  🍋";
+      display: block;
+      text-align: center;
+      letter-spacing: 7px;
+      font-size: clamp(17px, 3vw, 27px);
+      opacity: .9;
+      white-space: nowrap;
+      padding: 4px 0 15px;
+    }
+    .page::after { padding: 22px 0 0; }
+    header { text-align: center; position: relative; z-index: 1; }
+    .eyebrow {
+      margin: 0 0 8px;
+      text-transform: uppercase;
+      letter-spacing: .28em;
+      font-size: 12px;
+      color: #7d9a70;
+    }
+    h1 {
+      margin: 0;
+      color: var(--blue);
+      font-size: clamp(30px, 6vw, 49px);
+      font-style: italic;
+      font-weight: 600;
+    }
+    .subtitle {
+      margin: 10px 0 26px;
+      letter-spacing: .12em;
+      font-size: 14px;
+      color: #6384a8;
+    }
+    .status {
+      width: fit-content;
+      max-width: 100%;
+      margin: 0 auto 22px;
+      padding: 9px 18px;
+      border: 1px solid #e7d989;
+      border-radius: 999px;
+      background: #fffbea;
+      color: #6b845c;
+      font: 14px Arial, sans-serif;
+      text-align: center;
+    }
+    .columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    .panel {
+      min-width: 0;
+      padding: 20px;
+      border: 1px solid #e9dfa8;
+      border-radius: 18px;
+      background: var(--paper);
+      box-shadow: 0 5px 18px rgba(80,100,60,.06);
+    }
+    .panel h2 {
+      margin: 0 0 12px;
+      color: #789267;
+      font: 12px Arial, sans-serif;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+    .panel h2 span {
+      display: block;
+      margin-top: 5px;
+      color: var(--blue);
+      font: 18px Georgia, serif;
+      letter-spacing: .02em;
+      text-transform: none;
+    }
+    .output {
+      min-height: 155px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px dashed #d9cf91;
+      background: #fffef8;
+      color: #455e78;
+      font: 17px/1.65 Arial, sans-serif;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    #chinese {
+      color: #356fa9;
+      font: 26px/1.6 "Noto Serif TC", "Microsoft JhengHei", serif;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin: 24px 0 14px;
+    }
+    button {
+      border: 1px solid #d8c96d;
+      border-radius: 999px;
+      padding: 13px 22px;
+      background: #fff8d8;
+      color: #426f9f;
+      font: 600 14px Arial, sans-serif;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s;
+    }
+    button:hover { transform: translateY(-2px); box-shadow: 0 5px 13px #d9d2a477; }
+    button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+    #startBtn { background: #f7df69; color: #365f8e; }
+    #stopBtn { background: #e8f0dc; }
+    #clearBtn { background: #fff; }
+    .meta {
+      text-align: center;
+      color: #829178;
+      font: 13px Arial, sans-serif;
+    }
+    .hint {
+      margin: 17px auto 0;
+      max-width: 650px;
+      text-align: center;
+      color: #7a8791;
+      font: 12px/1.6 Arial, sans-serif;
+    }
+    @media (max-width: 650px) {
+      body { padding: 12px 8px; }
+      .page { padding: 20px 14px; border-radius: 18px; }
+      .columns { grid-template-columns: 1fr; }
+      .output { min-height: 115px; }
+      #chinese { font-size: 23px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <p class="eyebrow">Welcome · 歡迎使用</p>
+      <h1>越南語即時翻譯</h1>
+      <p class="subtitle">NÓI TIẾNG VIỆT · HIỂN THỊ 繁體中文</p>
+    </header>
+
+    <div id="status" class="status" role="status" aria-live="polite">Trạng thái: Sẵn sàng</div>
+
+    <section class="columns">
+      <article class="panel">
+        <h2>Vietnamese <span>Tiếng Việt</span></h2>
+        <div id="vietnamese" class="output">Nội dung bạn nói sẽ xuất hiện ở đây...</div>
+      </article>
+      <article class="panel">
+        <h2>Traditional Chinese <span>繁體中文</span></h2>
+        <div id="chinese" class="output">翻譯結果將顯示在這裡...</div>
+      </article>
+    </section>
+
+    <div class="controls">
+      <button id="startBtn" type="button">🎙 Bắt đầu</button>
+      <button id="stopBtn" type="button" disabled>⏹ Dừng</button>
+      <button id="clearBtn" type="button">✧ Xóa màn hình</button>
+    </div>
+
+    <div class="meta">Thời gian dịch: <strong id="latency">--</strong></div>
+    <p class="hint">Hãy mở trang bằng Chrome và cho phép sử dụng micro. Thiết kế lấy cảm hứng từ thiệp chanh vàng, lá xanh và sọc kem trong mẫu trình chiếu.</p>
+  </main>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycby9nfaId11fobO5-rkX_tkKrbZlwYIDbpm20zyBbX89RTO2xuQwPT8M3C2HGHhy_Kxpcg/exec";
+
+    const statusBox = document.getElementById("status");
+    const vietnameseBox = document.getElementById("vietnamese");
+    const chineseBox = document.getElementById("chinese");
+    const latencyBox = document.getElementById("latency");
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const clearBtn = document.getElementById("clearBtn");
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let isRecording = false;
+    let finalTranscript = "";
+    let debounceTimer = null;
+    let latestRequest = 0;
+    const translationCache = new Map();
+
+    function setStatus(message) {
+      statusBox.textContent = "Trạng thái: " + message;
+    }
+
+    if (!SpeechRecognition) {
+      setStatus("Trình duyệt chưa hỗ trợ nhận diện giọng nói. Hãy dùng Chrome.");
+      startBtn.disabled = true;
+    } else {
+      recognition = new SpeechRecognition();
+      recognition.lang = "vi-VN";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        isRecording = true;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        setStatus("Đang nghe...");
+      };
+
+      recognition.onresult = event => {
+        let interimTranscript = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalTranscript += transcript + " ";
+          else interimTranscript += transcript;
+        }
+
+        const fullText = (finalTranscript + interimTranscript).trim();
+        vietnameseBox.textContent = fullText || "Đang chờ giọng nói...";
+        if (fullText) {
+          clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => translateText(fullText), 350);
+        }
+      };
+
+      recognition.onerror = event => setStatus("Lỗi nhận diện: " + event.error);
+      recognition.onend = () => {
+        isRecording = false;
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        if (statusBox.textContent.includes("Đang nghe")) setStatus("Đã dừng nghe.");
+      };
+    }
+
+    async function translateText(text) {
+      const cleanText = text.trim();
+      if (!cleanText) return;
+
+      if (translationCache.has(cleanText)) {
+        chineseBox.textContent = translationCache.get(cleanText);
+        setStatus("Đã hiển thị bản dịch đã lưu.");
+        return;
+      }
+
+      const requestId = ++latestRequest;
+      const startedAt = performance.now();
+
+      try {
+        setStatus("Đang dịch...");
+        const response = await fetch(GAS_URL + "?text=" + encodeURIComponent(cleanText));
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        if (requestId !== latestRequest) return;
+        if (data.status !== "success") throw new Error(data.message || "Không thể dịch.");
+
+        chineseBox.textContent = data.zh;
+        translationCache.set(cleanText, data.zh);
+        latencyBox.textContent = Math.round(performance.now() - startedAt) + " ms";
+        setStatus("Dịch thành công.");
+      } catch (error) {
+        if (requestId !== latestRequest) return;
+        console.error(error);
+        setStatus("Không kết nối được dịch thuật. Kiểm tra GAS hoặc lỗi CORS.");
+      }
+    }
+
+    startBtn.addEventListener("click", () => {
+      if (!recognition) return;
+      finalTranscript = "";
+      try { recognition.start(); }
+      catch (error) { setStatus("Không thể bắt đầu. Hãy thử lại."); }
+    });
+
+    stopBtn.addEventListener("click", () => {
+      if (recognition && isRecording) recognition.stop();
+    });
+
+    clearBtn.addEventListener("click", () => {
+      finalTranscript = "";
+      latestRequest++;
+      clearTimeout(debounceTimer);
+      vietnameseBox.textContent = "Nội dung bạn nói sẽ xuất hiện ở đây...";
+      chineseBox.textContent = "翻譯結果將顯示在這裡...";
+      latencyBox.textContent = "--";
+      setStatus(isRecording ? "Đang nghe..." : "Đã xóa màn hình.");
+    });
+  </script>
+</body>
+</html>
+'''
+
+path = Path("/mnt/data/v-to-c-lemon-design.html")
+path.write_text(html, encoding="utf-8")
+print(f"Đã tạo file: {path}")
